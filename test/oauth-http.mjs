@@ -34,6 +34,7 @@ const proc = spawn(process.execPath, [entry, "--http"], {
     WP_SITES: "", GOOGLE_APPLICATION_CREDENTIALS: "", GOOGLE_CREDENTIALS_JSON: "", GMAIL_CREDENTIALS: "",
   },
 });
+const closed = new Promise((resolve) => proc.once("close", resolve));
 let log = "";
 proc.stderr.on("data", (d) => { log += String(d); });
 await waitForStart();
@@ -154,7 +155,8 @@ try {
   process.exitCode = 1;
 } finally {
   proc.kill("SIGTERM");
-  fs.rmSync(dataDir, { recursive: true, force: true });
+  await closed;
+  fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
 }
 
 async function openApproval(clientId) {
