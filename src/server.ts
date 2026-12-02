@@ -10,6 +10,7 @@ import { registerSearchConsoleTools } from "./tools/gsc.js";
 import { registerAnalyticsTools } from "./tools/ga.js";
 import { loadWpSites, registerWordPressTools } from "./tools/wp.js";
 import { registerWebTools } from "./tools/web.js";
+import { registerWebVitalsTools } from "./tools/web-vitals.js";
 import { registerGeoTools } from "./tools/geo.js";
 import { registerCrawlTools } from "./tools/crawl.js";
 import { registerAnalysisTools } from "./tools/analysis.js";
@@ -28,6 +29,7 @@ export function toolsetOf(name: string): string {
   if (name.startsWith("wp_")) return "wordpress";
   if (name.startsWith("github_")) return "github";
   if (name.startsWith("gmail_")) return "gmail";
+  if (/^(crux_get_web_vitals|crux_get_history|pagespeed_audit|pagespeed_bulk_audit|web_vitals_compare)$/.test(name)) return "webvitals";
   if (/^(page_audit|pagespeed|sitemap_check|robots_check|canonical_host_check|site_crawl|hreflang_check|compare_pages|social_preview_check|keyword_suggest)$/.test(name)) return "web";
   if (/^(ai_crawler_access|llms_txt_|structured_data_audit|geo_|eeat_audit|indexnow_submit|ai_citation_check|schema_|knowledge_graph_check|brand_mentions|ai_search_sources)/.test(name)) return "geo";
   if (/^(migration_check|cross_site_links|content_refresh_candidates|crux_history|crux_snapshot|wikipedia_pageviews|reviews_snapshot|seo_digest)$/.test(name)) return "analysis";
@@ -112,7 +114,7 @@ export interface ServerOptions {
 }
 
 /** Every toolset name toolsetOf() can return; used to reject typos in a request's narrowing parameter. */
-export const TOOLSETS = ["gsc", "ga4", "web", "geo", "analysis", "wordpress", "github", "gmail", "core"] as const;
+export const TOOLSETS = ["gsc", "ga4", "web", "geo", "analysis", "wordpress", "github", "gmail", "core", "webvitals"] as const;
 
 /** The options this process was started with (CLI flags and environment). Exported so the HTTP layer can narrow them per request without widening them. */
 export function configuredOptions(): ServerOptions {
@@ -242,6 +244,8 @@ export function createServer(overrides: ServerOptions = {}): McpServer {
   );
 
   registerWebTools(server);
+  const auditHosts = envValue("SEO_MCP_WEB_VITALS_HOSTS")?.toLowerCase().split(",").map((host) => host.trim()).filter(Boolean);
+  if (auditHosts?.length && opts.toolsets?.includes("webvitals")) registerWebVitalsTools(server, auditHosts);
   registerGeoTools(server);
   registerCrawlTools(server);
   registerSearchConsoleTools(server);
